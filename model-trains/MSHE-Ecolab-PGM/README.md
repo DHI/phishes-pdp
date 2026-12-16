@@ -1,17 +1,9 @@
 # MSHE-Ecolab-PGM — MIKE SHE + MIKE ECO Lab Plant Growth Module
 
-Input generation for the **MSHE-Ecolab-PGM** model train: DHI's MIKE SHE coupled to the MIKE ECO Lab
-**Plant Growth Module (PGM)**. This project turns land use, soil profile and parameter templates into
-the spatially distributed DFS2 files that MIKE SHE / ECO Lab consume, and can also build forcing
-grids and re-inject simulated state as initial conditions.
-
 > [!IMPORTANT]
 > **Disclaimer:** This tool consumes land use, soil profile, and forcing data from third-party and
 > partner sources, and is provided "as is" for research purposes with no warranty on its outputs.
 > Read the full [DISCLAIMER.md](DISCLAIMER.md) before relying on its outputs.
-
-For the full walkthrough — background, workflows and usage in one document — see the
-[PGM User Guide (PDF)](PGM%20User%20Guide_v1.0.pdf).
 
 ## A note on names
 
@@ -26,54 +18,113 @@ Three names refer to the same thing — all three are correct and none is stale:
 So `from plant_growth_module import ...` is the import path, regardless of the folder name. See
 [model-trains/README.md](../README.md) for the other model trains.
 
+The **MSHE-Ecolab-PGM** model train couples DHI's MIKE SHE to the MIKE ECO Lab **Plant Growth Module
+(PGM)**. Python is used at three stages:
+
+| Part | What it covers | Where it runs |
+| ---- | -------------- | ------------- |
+| [**Part 1: Python plugin in MIKE SHE**](#part-1-python-plugin-in-mike-she) | Setting up the plugin that exchanges data between MIKE SHE and the PGM | Inside MIKE SHE, during the simulation |
+| [**Part 2: Input preparation**](#part-2-input-preparation-for-mike-she-eco-lab-pgm) | Generating parameter maps, soil properties, forcings and initial conditions with the notebooks in this folder | Outside MIKE SHE, before the simulation |
+| [**Part 3: Result inspection**](#result-inspection) | Comparing results with field observations (notebook) and plotting them at a chosen grid cell (script) | Outside MIKE SHE, after the simulation |
+
+A coupled simulation needs both Part 1 and Part 2: enable the plugin and prepare the inputs. Result
+inspection is optional.
+
+For the full walkthrough — background, workflows and usage in one document — see the
+[PGM User Guide (PDF)](PGM%20User%20Guide_v1.0.pdf).
+
 ## Table of Contents
 
-- [What Does This Tool Do?](#-what-does-this-tool-do)
-- [Installation](#-installation)
-- [How to Execute the Notebook](#-how-to-execute-the-notebook)
-- [Notebook Workflows](#-notebook-workflows)
-- [Project Structure](#-project-structure)
-- [Configuration](#-configuration)
-- [Troubleshooting](#-troubleshooting)
+- [Part 1: Python Plugin in MIKE SHE](#part-1-python-plugin-in-mike-she)
+  - [What the Plugin Does](#what-the-plugin-does)
+  - [Plugin Prerequisites](#plugin-prerequisites)
+  - [Enable the Plugin](#enable-the-plugin)
+- [Part 2: Input Preparation for MIKE SHE ECO Lab PGM](#part-2-input-preparation-for-mike-she-eco-lab-pgm)
+  - [What Does This Tool Do?](#-what-does-this-tool-do)
+  - [Installation](#-installation)
+  - [How to Execute the Notebook](#-how-to-execute-the-notebook)
+  - [Project Structure](#-project-structure)
+  - [Notebook Workflows](#-notebook-workflows)
+  - [Configuration](#-configuration)
+  - [Troubleshooting](#-troubleshooting)
+- [Part 3: Result Inspection](#result-inspection)
+  - [Compare Results with Observations](#compare-results-with-observations)
+  - [Plot Results at One Location](#plot-results-at-one-location)
 - [License](#-license)
 
-## 🌱 What Does This Tool Do?
+## Part 1: Python Plugin in MIKE SHE
 
-The Plant Growth Module processes:
+### What the Plugin Does
+
+The plugin is a Python script that MIKE SHE loads and runs during the simulation. It provides the
+two-way coupling between MIKE SHE and the PGM
+
+### Plugin Prerequisites
+
+- MIKE 2026, with MIKE SHE and MIKE ECO Lab
+- A MIKE SHE model that already runs
+- [Python 3.13 or newer](https://www.python.org/downloads/), installed on the machine that runs MIKE SHE,
+  with `numpy` (`python -m pip install numpy`)
+- The three scripts in [PythonPlugins/](PythonPlugins/), kept together in the same folder:
+  - [`plugin.py`](PythonPlugins/plugin.py): the plugin itself, and the only file you select in MIKE SHE
+  - [`wm_wrapper.py`](PythonPlugins/wm_wrapper.py): gives the plugin access to the MIKE SHE water
+    movement (WM) engine
+  - [`wq_wrapper.py`](PythonPlugins/wq_wrapper.py): gives the plugin access to the MIKE SHE water
+    quality (WQ) engine, which runs the PGM
+
+### Enable the Plugin
+
+1. In **Simulation specification**, tick **Enable Plugins**. Under water quality, also enable
+   **MIKE ECO Lab**.
+2. In **Python Plugins**, under **Python Library**, select **Specify** and browse to the Python DLL,
+   for example `C:\Program Files\Python313\python313.dll`. You only need to do this once.
+3. In the **Plugin file** table, add the path to the plugin script and tick **Enable**.
+
+The plugin script can be adapted to a project, but do so with caution: it controls what is exchanged
+between the two models.
+
+---
+
+## Part 2: Input Preparation for MIKE SHE ECO Lab PGM
+
+The Python package and notebooks in this folder prepare the input files for the PGM. They run outside
+MIKE SHE, before the simulation.
+
+### 🌱 What Does This Tool Do?
+
+The input preparation tool processes:
 
 - **Land use spatial data** (DFS2 format) containing numeric codes for different land cover types
-- **Land use classification** mapping land use codes to plant species names (with optional `Apply` flag)
 - **Soil profile spatial data** (DFS2 format) and soil profile classification
 - **Parameter templates** (CSV files) defining species-specific constants and initial conditions
-- **Local or downloaded time series** for forcing grids
-- **MIKE SHE results** (`.dfs3`) for hotstart initial conditions
+- **Time series** (CSV files or DFS0 format) to generate gridded forcings files
+- **MIKE SHE results** (`.dfs3`) and **MIKE SHE setup** (`.she`) to generate MIKE SHE setup with hotstart initial conditions
 
 And generates:
 
 - **Spatially distributed DFS2 maps** for each parameter
 - **Per-cell wilting point / field capacity DFS2 stacks** from PreProcessor text files
 - **Forcing DFS2 grids** from DFS0/CSV time series or from the shared `data-download-tool`
-- **MIKE SHE-compatible files** ready for integration with ECO Lab
 
-### Key Features
+#### Key Features
 
 - ✅ Automatic column detection with user confirmation
-- ✅ Batch processing mode for automation
 - ✅ Validation of all input files before processing
+- ✅ Batch processing mode for automation
 - ✅ Support for multiple parameter templates
 - ✅ Spatial mapping based on land use and soil profile classification
 - ✅ Land use and soil profile scopes are **independent** — supply either or both
-- ✅ `Apply=0` support to force selected land use classes to zero in generated landuse-based maps
+- ✅ `Apply=0/1` supports to select which landuse would be applied without and with PGM.
 
 ---
 
-## 📦 Installation
+### 📦 Installation
 
-### 1. Install `uv` (Python Package Manager)
+#### 1. Install `uv` (Python Package Manager)
 
 `uv` is a fast Python package installer and environment manager. Install it following the instructions here: [https://docs.astral.sh/uv/getting-started/installation/](https://docs.astral.sh/uv/getting-started/installation/)
 
-### 2. Set Up the Environment
+#### 2. Set Up the Environment
 
 Navigate to the project directory and create the virtual environment with all dependencies:
 
@@ -103,9 +154,9 @@ its dependencies change.
 
 ---
 
-## 🚀 How to Execute the Notebook
+### 🚀 How to Execute the Notebook
 
-### Notebook Selection
+#### Notebook Selection
 
 Choose the notebook based on your task:
 
@@ -118,7 +169,7 @@ Choose the notebook based on your task:
 
 Each workflow is described under [Notebook Workflows](#-notebook-workflows) below.
 
-### Option 1: Using VS Code (Recommended)
+#### Option 1: Using VS Code (Recommended)
 
 0. **Install VS Code (free):**
    - Download and install from [https://code.visualstudio.com/](https://code.visualstudio.com/)
@@ -172,9 +223,9 @@ Each workflow is described under [Notebook Workflows](#-notebook-workflows) belo
      - **Step 4**: Generate `grid_codes.dfs2` and per-cell FC/WP DFS2 outputs
      - **Step 5**: Save `summary.csv` and run diagnostics
 
-### Option 2: Using Jupyter Lab/Notebook
+#### Option 2: Using Jupyter Lab/Notebook
 
-#### Method A: Using `uv run` (Recommended - No activation needed)
+##### Method A: Using `uv run` (Recommended - No activation needed)
 
 ```powershell
 # Windows PowerShell
@@ -186,7 +237,7 @@ uv run jupyter notebook notebooks/pgm_initial_condition_dfs2_map_generator.ipynb
 uv run jupyter notebook notebooks/pgm_initial_condition_dfs2_map_generator.ipynb
 ```
 
-#### Method B: Activate environment first
+##### Method B: Activate environment first
 
 **Windows PowerShell:**
 
@@ -209,11 +260,15 @@ jupyter notebook notebooks/pgm_initial_condition_dfs2_map_generator.ipynb
 
 ---
 
-## 📁 Project Structure
+### 📁 Project Structure
 
 ```
 model-trains/MSHE-Ecolab-PGM/
-├── src/
+├── PythonPlugins/                          # Part 1: scripts loaded by MIKE SHE
+│   ├── plugin.py                           # The plugin, selected in the MIKE SHE GUI
+│   ├── wm_wrapper.py                       # Access to the water movement (WM) engine
+│   └── wq_wrapper.py                       # Access to the water quality (WQ) engine
+├── src/                                    # Part 2: input preparation package
 │   └── plant_growth_module/
 │       ├── __init__.py                     # Package entry point
 │       ├── pgm_helper.py                   # Backward-compatible helper facade
@@ -228,7 +283,9 @@ model-trains/MSHE-Ecolab-PGM/
 │   ├── pgm_soil_profile_setup.ipynb                    # Workflow B
 │   ├── pgm_forcing_generator.ipynb                     # Workflow C
 │   ├── pgm_initial_condition_updater.ipynb             # Workflow D
-│   └── result-inspection/                              # Ad-hoc result QA, see below
+│   └── result-inspection/                              # See Result Inspection
+│       ├── obs_res_compare_cernici.ipynb               # Results vs. field observations
+│       └── plot_mikeshe_veg_cernizi_sz.py              # Depth profiles and time series at one cell
 ├── tests/                                  # pytest suite (also reads sample_data/)
 ├── sample_data/
 │   ├── plant_growth_module/                # Templates, land use / soil profile DFS2, example model
@@ -236,6 +293,7 @@ model-trains/MSHE-Ecolab-PGM/
 │   └── pgm_forcing_generator/              # Example DFS0/CSV + multi-forcing timeseries_inputs.yaml
 ├── docs/
 │   └── initial_condition_updater.md         # Workflow D design & usage
+├── DISCLAIMER.md                            # Terms of use for the tool and its outputs
 ├── PGM User Guide_v1.0.pdf                  # Full user guide (background, workflows, usage)
 ├── .python-version                          # Pinned interpreter (3.11), matches CI
 ├── pyproject.toml                           # Project dependencies and ruff config
@@ -247,9 +305,9 @@ model-trains/MSHE-Ecolab-PGM/
 
 ---
 
-## 📓 Notebook Workflows
+### 📓 Notebook Workflows
 
-### A. Main Template Workflow
+#### A. Main Template Workflow
 
 - Notebook: `notebooks/pgm_initial_condition_dfs2_map_generator.ipynb`
 - Source: `template_maps.py`
@@ -260,7 +318,7 @@ model-trains/MSHE-Ecolab-PGM/
   A scope you leave blank is skipped, and maps that need it are reported as skipped rather than failing.
 - Typical outputs: one DFS2 map per variable/species mapping rule.
 
-### B. Soil Profile Setup Workflow
+#### B. Soil Profile Setup Workflow
 
 - Notebook: `notebooks/pgm_soil_profile_setup.ipynb`
 - Source: `soil_profile_setup.py`
@@ -271,7 +329,7 @@ model-trains/MSHE-Ecolab-PGM/
   - `output_data/task4_pgm_soil_profile_setup/<run_name>/field_capacity/*.dfs2`
   - `profile_table.csv` and `summary.csv`
 
-### C. Forcing Generation Workflow
+#### C. Forcing Generation Workflow
 
 - Notebook: `notebooks/pgm_forcing_generator.ipynb`
 - Sources: `forcing_generator_native.py` (local time series) and `forcing_repository.py` (downloaded)
@@ -292,7 +350,7 @@ model-trains/MSHE-Ecolab-PGM/
     Use the native path until it is added.
 - Sub-daily series are snapped to midnight when at least 80% of intervals are 23–25 h apart.
 
-### D. Initial Condition Updater Workflow
+#### D. Initial Condition Updater Workflow
 
 - Notebook: `notebooks/pgm_initial_condition_updater.ipynb`
 - Source: `initial_condition_updater.py`
@@ -304,23 +362,11 @@ model-trains/MSHE-Ecolab-PGM/
   `.she`, and an updated `.she`.
 - Details and design rationale: [docs/initial_condition_updater.md](docs/initial_condition_updater.md).
 
-### Result Inspection (ad-hoc)
-
-- Folder: `notebooks/result-inspection/`
-- `obs_res_compare_cernici.ipynb` — compares PGM/MIKE SHE outputs (harvest, GWL, porewater, …) against
-  processed Cernici field observations.
-- `plot_mikeshe_veg_cernizi_sz.py` — plots UZ/SZ 3D MIKE SHE results layer-by-layer (depth profiles
-  and time series) for the Cernici vegetation run.
-- These are **scratch QA scripts, not a formal workflow**: paths are hardcoded to a specific machine
-  (`P:\WP1_PGM\...`, `C:\DHI\Cernici_060125\...`), logic lives inline rather than in
-  `src/plant_growth_module/`, and they are not covered by `tests/`. Edit the paths at the top before
-  running; treat them as a starting point for inspecting a specific run, not a reusable pipeline.
-
 ---
 
-## ⚙️ Configuration
+### ⚙️ Configuration
 
-### Input Files Required
+#### Input Files Required
 
 **Important Notes:**
 
@@ -329,14 +375,14 @@ model-trains/MSHE-Ecolab-PGM/
 - ✅ Land use and soil profile are independent scopes — supply either or both, but each scope needs
   **both** its DFS2 grid and its classification template
 
-#### 1. Land Use Spatial Data
+##### 1. Land Use Spatial Data
 
 **`LandUse.DFS2`**
 
 - Binary spatial grid file containing numeric land use codes
 - Each cell value represents a specific land cover/vegetation type
 
-#### 2. Land Use Classification Mapping
+##### 2. Land Use Classification Mapping
 
 **`LU_template.csv`** (or similar name)
 
@@ -356,7 +402,7 @@ model-trains/MSHE-Ecolab-PGM/
   | 2    | Pine_Forest |
   | 3    | Grassland   |
 
-#### 3. Soil Profile Spatial Data + Classification
+##### 3. Soil Profile Spatial Data + Classification
 
 **`SoilProfile_gridcodes.dfs2`** and **`SP_template.csv`**
 
@@ -369,7 +415,7 @@ model-trains/MSHE-Ecolab-PGM/
   can mix styles between the template and the grid. The flip side is that renaming a profile in only
   one place mis-matches silently rather than erroring.
 
-#### 4. Parameter Templates
+##### 4. Parameter Templates
 
 **`Constants_template.csv`**, **`InitConditions_template.csv`** (one or more files)
 
@@ -393,7 +439,7 @@ model-trains/MSHE-Ecolab-PGM/
 
 Working examples of all four input types live in `sample_data/plant_growth_module/`.
 
-### Processing Options
+#### Processing Options
 
 Configure these settings in the notebook's configuration cell (Step 0):
 
@@ -407,9 +453,9 @@ Configure these settings in the notebook's configuration cell (Step 0):
 
 ---
 
-## 🔧 Troubleshooting
+### 🔧 Troubleshooting
 
-### Common Issues
+#### Common Issues
 
 **Import errors (e.g., `ModuleNotFoundError: No module named 'mikeio'`):**
 
@@ -457,6 +503,71 @@ Configure these settings in the notebook's configuration cell (Step 0):
     `ID_COLS`, `VALUE_COLS`, `KEY_COLS`, `TEMPLATE_COLS`, `TYPE_COLS`)
   - Add your custom column name to the appropriate list
   - Example: if your file uses `PlantType` for the species, add it to `ID_COLS`
+
+---
+
+## Result Inspection
+
+After a coupled simulation, users can use the two scripts in `notebooks/result-inspection/` to check the
+results. They use the same Python environment as Part 2 (see [Installation](#-installation)).
+
+| Script | Use it to |
+| ------ | --------- |
+| [`obs_res_compare_cernici.ipynb`](notebooks/result-inspection/obs_res_compare_cernici.ipynb) | Compare PGM results with field observations |
+| [`plot_mikeshe_veg_cernizi_sz.py`](notebooks/result-inspection/plot_mikeshe_veg_cernizi_sz.py) | Plot every result variable through depth and time at one grid cell |
+
+Both were written for the Cernici model and are starting points, not a general tool: edit the
+settings in the script before running it on another model. 
+
+### Compare Results with Observations
+
+Currently, `obs_res_compare_cernici.ipynb` reads the `*_WQ_3DUZ.dfs3` result file and compares it with processed
+observations for:
+
+- Harvested biomass (annual values per crop)
+- Actual and reference evapotranspiration
+- LAI and root depth
+- NH4 and NO3 in porewater (suction cups and lysimeters)
+
+Depending on the study site, users can create their own observations and change the Jupyter notebook where necessary.
+
+1. In the **User-defined arguments** cell, set `Obs_dir` (observations), `Res_dir` and `Res_filepath`
+   (results).
+2. Choose the comparisons to run in `obs2compare`.
+3. If needed, change which result variable is matched to which observation in `crops2compare`,
+   `ET2compare`, `eo2compare` and `porewater2compare`. For porewater, also set `lysimeter_layer` and
+   `suctioncup_layer` to the model layers at the sampling depths.
+4. Run all cells. Plots (`.png`) and compared series (`.dfs0`, plus `.dfs2` for LAI and root depth)
+   are saved in `ObsResCompare/` next to the result file.
+
+> [!WARNING]
+> Each run **deletes the existing `ObsResCompare/` folder** before writing new results. Copy anything
+> you want to keep, and never point `Output_dir` at a folder that holds other files.
+
+### Plot Results at One Location
+
+`plot_mikeshe_veg_cernizi_sz.py` reads all `.dfs3` files in a MIKE SHE result folder, both water
+movement and water quality, for the unsaturated and saturated zones.
+
+1. At the top of the script, set:
+   - `i_data`: the MIKE SHE result folder (`<model>.she - Result Files`)
+   - `loc_x`, `loc_y`: the grid indices of the cell to plot, counted from 0
+   - `no_uz_layer`: the number of unsaturated zone layers in the model
+2. Set `depth` (unsaturated zone) and `depth_sz` (saturated zone) to the model's depth range. They only
+   label the depth axis and default to 0–5 m and 0–10 m.
+3. Run the script from `model-trains/MSHE-Ecolab-PGM`:
+
+   ```bash
+   uv run python notebooks/result-inspection/plot_mikeshe_veg_cernizi_sz.py
+   ```
+
+Output is saved in a `png/` folder inside the result folder:
+
+| Folder | Content |
+| ------ | ------- |
+| `png/profile/` | Contour plots of each variable over depth and time |
+| `png/TS/` | Time series for the top layers: four in the unsaturated zone, two in the saturated zone |
+| `png/dfs0/` | The extracted time series, one `.dfs0` file per layer |
 
 ---
 
