@@ -21,7 +21,7 @@ lib.MSHEWM_GETELEMENTCOUNT.argtypes = [
 lib.MSHEWM_GETELEMENTCOUNT.restype = ctypes.c_int
 
 def get_element_count(element_set_id):
-  elementSetId = element_set_id.encode()  
+  elementSetId = element_set_id.encode()
   str_len = ctypes.c_size_t(len(elementSetId))
   elementCount = ctypes.c_int(0)
   res = lib.MSHEWM_GETELEMENTCOUNT(elementSetId, ctypes.byref(elementCount), str_len)
@@ -38,7 +38,7 @@ lib.MSHEWM_ISINTERNALCELL.restype = ctypes.c_int
 
 def is_internal(i_cell):
   iCell = ctypes.c_int(i_cell + 1) # 0-based => 1-based
-  int_res = lib.MSHEWM_ISINTERNALCELL(ctypes.byref(iCell))  
+  int_res = lib.MSHEWM_ISINTERNALCELL(ctypes.byref(iCell))
   return int_res != 0
 
 #---------------------------------------------------
@@ -49,10 +49,10 @@ lib.MSHEWM_GETUZDIMENSIONS.argtypes = [
 ]
 lib.MSHEWM_GETUZDIMENSIONS.restype = None
 
-def get_uz_dimensions():  
+def get_uz_dimensions():
   nuz  = ctypes.c_int(0)
   lluz = ctypes.c_int(0)
-  res = lib.MSHEWM_GETUZDIMENSIONS(ctypes.byref(nuz), ctypes.byref(lluz))
+  lib.MSHEWM_GETUZDIMENSIONS(ctypes.byref(nuz), ctypes.byref(lluz))
   return nuz.value, lluz.value
 
 #---------------------------------------------------
@@ -64,7 +64,7 @@ lib.MSHEWM_GETNUMBEROFSZLAYERS.restype = None
 
 def get_sz_layers():
   nlay  = ctypes.c_int(0)
-  res = lib.MSHEWM_GETNUMBEROFSZLAYERS(ctypes.byref(nlay))
+  lib.MSHEWM_GETNUMBEROFSZLAYERS(ctypes.byref(nlay))
   return nlay.value
 
 #---------------------------------------------------

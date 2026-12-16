@@ -68,6 +68,14 @@ select = ["E", "F", "W", "I", "N"]
 #       top-level module. Renaming it would undo the model-trains layout.
 ignore = ["E501", "I001", "N999"]
 
+[tool.ruff.lint.per-file-ignores]
+# The MIKE SHE runtime expects its callback names, and the wrappers expose
+# existing mixed-case argument names. The plugin also loads sibling wrappers
+# only after adding their directory to sys.path.
+"PythonPlugins/plugin.py" = ["E402", "N802", "N806", "N813", "N816"]
+"PythonPlugins/wm_wrapper.py" = ["N803", "N806"]
+"PythonPlugins/wq_wrapper.py" = ["N803", "N806"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["plant_growth_module"]
 

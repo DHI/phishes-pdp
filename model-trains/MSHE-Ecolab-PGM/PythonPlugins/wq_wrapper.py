@@ -21,7 +21,7 @@ lib.MSHEWQ_GETNUMBEROFSHENODES.restype = None
 
 def get_nref():
   nref_c = ctypes.c_int(0)
-  res = lib.MSHEWQ_GETNUMBEROFSHENODES(ctypes.byref(nref_c))
+  lib.MSHEWQ_GETNUMBEROFSHENODES(ctypes.byref(nref_c))
   return nref_c.value
 
 #---------------------------------------------------
@@ -33,7 +33,7 @@ lib.MSHEWQ_GETNUMBEROFSZLAYERS.restype = None
 
 def get_sz_layers():
   nlay_c  = ctypes.c_int(0)
-  res = lib.MSHEWQ_GETNUMBEROFSZLAYERS(ctypes.byref(nlay_c))
+  lib.MSHEWQ_GETNUMBEROFSZLAYERS(ctypes.byref(nlay_c))
   return nlay_c.value
 
 #---------------------------------------------------
@@ -88,12 +88,12 @@ lib.MSHEWQ_GETINPUTEXCHANGEITEM.argtypes = [
 ]
 lib.MSHEWQ_GETINPUTEXCHANGEITEM.restype = ctypes.c_int
 
-def get_input_exchange_item(item):  
+def get_input_exchange_item(item):
   i = ctypes.c_int(item + 1)
   buf1 = ctypes.create_string_buffer(LeID)
   buf2 = ctypes.create_string_buffer(LeID)
   buf3 = ctypes.create_string_buffer(LeID)
-  l = ctypes.c_size_t(LeID)
+  length = ctypes.c_size_t(LeID)
   eum_type   = ctypes.c_int(0)
   eum_unit   = ctypes.c_int(0)
   hidden     = ctypes.c_int(0)
@@ -102,7 +102,7 @@ def get_input_exchange_item(item):
     ctypes.byref(i),
     buf1, buf2, buf3,
     ctypes.byref(eum_type), ctypes.byref(eum_unit), ctypes.byref(hidden), ctypes.byref(needed_wm),
-    l, l, l
+    length, length, length
     )
   if res == 0:
     raise Exception("Error getting input exchange item from MIKE-She WQ")
@@ -140,7 +140,7 @@ def get_output_exchange_item(item):
   buf1 = ctypes.create_string_buffer(LeID)
   buf2 = ctypes.create_string_buffer(LeID)
   buf3 = ctypes.create_string_buffer(LeID)
-  l = ctypes.c_size_t(LeID)
+  length = ctypes.c_size_t(LeID)
   eum_type   = ctypes.c_int(0)
   eum_unit   = ctypes.c_int(0)
   needed_wm  = ctypes.c_int(0)
@@ -148,7 +148,7 @@ def get_output_exchange_item(item):
     ctypes.byref(i),
     buf1, buf2, buf3,
     ctypes.byref(eum_type), ctypes.byref(eum_unit), ctypes.byref(needed_wm),
-    l, l, l
+    length, length, length
     )
   if res == 0:
     raise Exception("Error getting output exchange item from MIKE-She WQ")
@@ -166,7 +166,7 @@ lib.MSHEWQ_PREPARE.argtypes = [
 ]
 lib.MSHEWQ_PREPARE.restype = ctypes.c_int
 
-def openmi_prepare(used_quantity_ids):  
+def openmi_prepare(used_quantity_ids):
   nexquantities = ctypes.c_int(len(used_quantity_ids))
   listOfUsedquantityIDs = used_quantity_ids.encode()
   str_len = ctypes.c_size_t(len(listOfUsedquantityIDs))
@@ -206,7 +206,7 @@ def get_uz_dimensions():
   res = lib.MSHEWQ_GETUZDIMENSIONS(ctypes.byref(nUz), ctypes.byref(llUz))
   if res == 0:
     raise Exception('Error retrieving UZ dimensions from WQ')
-  return nUz.value, llUz.value  
+  return nUz.value, llUz.value
 
 #---------------------------------------------------
 
@@ -241,7 +241,7 @@ def get_values(quantity_ID, element_set_id):
     values = np.array(values_c).reshape((lluz, nuz), order='F') # 'F': Fortran order (z, y, x)
   elif(element_set_id == "BaseGrid"):
     values = np.array(values_c)
-  elif(element_set_id == "SZ3DGrid"):    
+  elif(element_set_id == "SZ3DGrid"):
     nref = get_nref()
     nlay = get_sz_layers()
     # values = np.array(values_c).reshape((nlay, nref), order='F') # 'F': Fortran order (z, y, x)

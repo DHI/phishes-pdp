@@ -176,17 +176,17 @@ transfers_conc_sums = [] # species concentrations that shall be used to calculat
 wq2wq_fixed         = [] # fixed (undef) species values that shall be transferred between sz and uz
 
 # for now hard code a few names, may later treat those by a naming convention
-copydown_names   = ["LAI", "RD", 
-                    "BC1a_2D", "BC1b_2D", "BN1a_2D", "BN1b_2D", 'RD1_2D', 
+copydown_names   = ["LAI", "RD",
+                    "BC1a_2D", "BC1b_2D", "BN1a_2D", "BN1b_2D", 'RD1_2D',
                     "BC2a_2D", "BC2b_2D", "BN2a_2D", "BN2b_2D", 'RD2_2D',
                     "BC3a_2D", "BC3b_2D", "BN3a_2D", "BN3b_2D", 'RD3_2D',
                     "BC5al_2D", "BC5at_2D", "BC5b_2D", "BN5al_2D", "BN5at_2D", "BN5b_2D", "LAI5_2D"
                     ] # items that shall be copied down from top to all layers (with same name)
 
 
-def log(l: int, *args):
+def log(level: int, *args):
   """Write to mshe log depending on current LOG_LEVEL"""
-  if l <= LOG_LEVEL:
+  if level <= LOG_LEVEL:
     ms.wm.log(*args)
 
 
@@ -260,7 +260,6 @@ def transfer_wm2wq():
   - WM values that are needed for WQ to run (flows etc.)
   - ExtraItems that are needed for a specific setup"""
   global sz_head_last, sz_head, uz_sz_flag, saturatedCells_last, saturatedCells
-  ok = False
   # wm-wq-coupling items, can be transferred verbatim
   for item, el_set in items_needed:
     start, end, values = wm.get_values(item, el_set)
@@ -343,8 +342,6 @@ def transfer_wm2wq():
           # breakpoint()
         i_uz += 1
 
-  ok = True
-
   log(3, "uz_sz_flag: ", uz_sz_flag)
 
 
@@ -353,7 +350,6 @@ def transfer_wm2wq():
 def transfer_wq2wm():
   """Transfer values:
   - WQ to WM feedback values"""
-  ok = False
   # LAI: transfer from "fixed" in WQ to LAI in WM and take care of the different element set
   #      (nUz does _not_ include boundary cells, nRef does!)
   for tr in transfers_wq2wm:
@@ -389,8 +385,6 @@ def transfer_wq2wm():
           n += 1
 
     ms.wm.setValues(wm_values)
-  ok = True
-
 
 def transfer_wq2wq():
   """Transfer values:
@@ -435,7 +429,7 @@ def transfer_wq2wq():
   saturatedVars_last = copy.deepcopy(saturatedVars)
   # if 667< total_h_wq < 669:
   #   log(3,"SatVars_last1:  ", saturatedVars_last)
-    
+
   #log(3, "saturatedCells2: ", saturatedCells.value())
   #log(3, "saturatedVars: ", saturatedVars)
   #log(3, "saturatedVars_last: ", saturatedVars_last)
@@ -467,7 +461,7 @@ def transfer_wq2wq():
 
         val = np.nan_to_num(saturatedCells[ix, iy], nan=0)
         log(3, "New value = ",val)
-      
+
         # if (int(saturatedCells[ix, iy]) == 1):
         if (int(val) == 1):
             #log(3,"using new values since index is 1: ",sz_values2[0, ix*shp_sc[1] + iy], "    i_ref=",i_ref,"(",ix,", ",iy,")")
@@ -584,7 +578,6 @@ def transfer_wq2wq():
       log(1, f"   -> SKIP sum into '{transfer.target_item}'")
       continue
     #log(3, wq_values, '\r\n\r\n')
-    value_sum = wq_values
     if "p_" in transfer.target_item.lower():  #JLA
       log(3, "Do not sum values") #JLA
     else: #JLA
@@ -759,4 +752,3 @@ def postTimeStep():
 def leaveSimulator():
   """WM Simulation completed, stop WQ"""
   wq.terminate(ok)
- 
